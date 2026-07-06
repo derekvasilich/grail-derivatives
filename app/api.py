@@ -14,6 +14,14 @@ else:
     assert os.path.exists(so_path), f"Library not found at: {so_path}"
     fdm_lib = ctypes.CDLL(so_path)
     
+class VarianceType:
+    Constant = 0
+    TimeDependent = 1
+    ParametricSVI = 2
+    # TODO implement space-time-dependent variance model (Dupire) and Heston stochastic volatility model
+	# Dupire = 3
+	# Heston = 4
+    
 class DerivType:
     VanillaCall = 0
     VanillaPut = 1
@@ -48,6 +56,24 @@ class FrequencyType:
     SemiAnnual = 2
     Quarterly = 4
 
+
+class SVIParameters(ctypes.Structure):
+    _pack_ = 8
+    _fields_ = [
+        ("a", ctypes.c_double),
+        ("b", ctypes.c_double),
+        ("rho", ctypes.c_double),
+        ("m", ctypes.c_double),
+        ("sigma", ctypes.c_double),
+    ]
+    
+class VolatilityConfig(ctypes.Structure):
+    _pack_ = 8
+    _fields_ = [
+        ("sigma", ctypes.POINTER(ctypes.c_double)),
+        ("type", ctypes.c_int),
+        ("svi_params", SVIParameters),
+    ]
 class OptionConfig(ctypes.Structure):
     _pack_ = 8
     _fields_ = [
@@ -102,6 +128,7 @@ fdm_lib.price_binomial.restype = ctypes.c_int
 # 2. Map Single FDM Engine Functions
 fdm_lib.price_single.argtypes = [
     ctypes.POINTER(OptionConfig),
+    ctypes.POINTER(VolatilityConfig),
     ctypes.POINTER(OptionGreeks),
     ctypes.POINTER(ctypes.c_void_p),
     ctypes.c_bool,
@@ -111,6 +138,7 @@ fdm_lib.price_single.restype = ctypes.c_int
 # 3. Map OpenMP Parallel Batch Pricing Functions
 fdm_lib.price_batch.argtypes = [
     ctypes.POINTER(OptionConfig),
+    ctypes.POINTER(VolatilityConfig),
     ctypes.POINTER(OptionGreeks),
     ctypes.c_int,
     ctypes.c_bool,
@@ -145,10 +173,12 @@ def fdm_price_binomial(config: OptionConfig, n: int):
 
 def fdm_price_single(config: OptionConfig, calc_vega: bool = False):
     greeks = OptionGreeks()
+    vol = VolatilityConfig()
     prices_ptr = ctypes.c_void_p()
 
     status = fdm_lib.price_single(
         ctypes.byref(config),
+        ctypes.byref(vol),
         ctypes.byref(greeks),
         ctypes.byref(prices_ptr),
         ctypes.c_bool(calc_vega),
@@ -159,11 +189,13 @@ def fdm_price_batch(c_configs_buffer, batch_size, calc_vega: bool = False):
     if batch_size == 0:
         return 0, []
     
+    vol = VolatilityConfig()
     greeks_array_type = OptionGreeks * batch_size
     c_greeks_buffer = greeks_array_type()
     
     status = fdm_lib.price_batch(
         ctypes.cast(c_configs_buffer, ctypes.POINTER(OptionConfig)),
+        ctypes.byref(vol),
         ctypes.cast(c_greeks_buffer, ctypes.POINTER(OptionGreeks)),
         ctypes.c_int(batch_size),
         ctypes.c_bool(calc_vega),
