@@ -65,7 +65,6 @@ class OptionConfigSchema(BaseModel):
         }
     )
 
-
 class CompactGreeksResponse(BaseModel):
     """The compact risk-metrics block returned by the single and batch pricing routes."""
 

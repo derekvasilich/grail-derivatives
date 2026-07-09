@@ -9,7 +9,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from app.middleware.rate_limit import limiter
 from app.config import settings
 from app.auth.jwt import get_current_user
-from app.routers import health, pricing, risk
+from app.routers import calibrate, health, pricing, risk
 
 API_DESCRIPTION = """
 Production-grade options valuation pipeline powered by **C++ OpenMP core loops**.
@@ -82,6 +82,12 @@ app.include_router(health.router, prefix=PREFIX)
 # Every pricing route (current and future) requires a valid JWT via this single
 app.include_router(
     pricing.router,
+    prefix=PREFIX,
+    dependencies=[Depends(get_current_user)],
+)
+# Calebrate routes are authenticated the same way.
+app.include_router(
+    calibrate.router,
     prefix=PREFIX,
     dependencies=[Depends(get_current_user)],
 )
