@@ -13,7 +13,7 @@ def calibration_payload() -> dict:
     rate = 0.03
     dividend = 0.01
     expiry = 0.5
-    strikes = [90.0, 100.0, 110.0]
+    strikes = [90.0, 95.0, 100.0, 105.0, 110.0]
     forward_price = spot * np.exp((rate - dividend) * expiry)
 
     truth = {
@@ -126,6 +126,17 @@ class TestCalibrateEndpoint:
 
         assert resp.status_code == 422
         assert "dimensions" in resp.json()["detail"].lower()
+
+    def test_strike_and_price_length_min_raises_assertion(self, client, calibration_payload, monkeypatch):
+        _patch_fdm_price_batch(monkeypatch)
+        payload = calibration_payload.copy()
+        payload["market_strikes"] = payload["market_strikes"][:4]
+        payload["market_prices"] = payload["market_prices"][:4]
+
+        resp = client.post(f"{PREFIX}/calibrate", json=payload)
+
+        assert resp.status_code == 422
+        assert "options" in resp.json()["detail"].lower()
 
     def test_optimizer_failure_raises_runtime_error(self, client, calibration_payload, monkeypatch):
         def fake_minimize(*args, **kwargs):

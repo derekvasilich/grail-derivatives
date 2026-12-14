@@ -1,7 +1,7 @@
 
 from pydantic import BaseModel, Field
 
-class CalebrateRequest(BaseModel):
+class CalibrateRequest(BaseModel):
     spot: float = Field(..., description="Current underlying asset spot price (S).", examples=[100.0])
     rate: float = Field(..., description="Continuously-compounded risk-free interest rate (decimal, e.g. 0.1 = 10%).", examples=[0.1])
     dividend: float = Field(..., description="Continuous dividend payout yield (decimal, e.g. 0.02 = 2%).", examples=[0.0])

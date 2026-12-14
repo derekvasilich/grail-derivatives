@@ -2,20 +2,19 @@ import ctypes
 from typing import List
 import numpy as np
 from scipy.optimize import minimize
-from fastapi.responses import StreamingResponse
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status as http_status
 from app.api import (
     fdm_price_batch, OptionConfig, VolatilityConfig, OptionGreeks,
     VarianceType, DerivType
 )
-from app.schemas.calibrate import CalebrateRequest, SVIParameterResponse
+from app.schemas.calibrate import CalibrateRequest, SVIParameterResponse
 
 router = APIRouter()
 
 AUTH_RESPONSES: dict = {
     401: {
         "description": "**Unauthorized** — the request carried no bearer token, or the "
-                       "JWT failed asymmetric signature validation against the Cognito JWKS.",
+                        "JWT failed asymmetric signature validation against the Cognito JWKS.",
     },
     422: {
         "description": "**Unprocessable Entity** — the request body failed Pydantic validation.",
@@ -47,7 +46,7 @@ def evaluate_svi_annualized_vol(k, a, b, rho, m, sigma_param, expiry):
     },
 )
 def run_svi_calibration(
-    config: CalebrateRequest,
+    config: CalibrateRequest,
 ):
     spot = config.spot
     rate = config.rate
@@ -64,13 +63,16 @@ def run_svi_calibration(
             status_code=422, 
             detail="Strikes and market prices dimensions must match."
         )
+    if num_options < 5:
+        raise HTTPException(
+            status_code=422, 
+            detail="At least 5 market options are required for SVI calibration."
+        )
 
     # 1. Pre-allocate contiguous memory arrays for C++ OpenMP intake
     ConfigsArrayType = OptionConfig * num_options
-    GreeksArrayType = OptionGreeks * num_options
     
     c_configs_buffer = ConfigsArrayType()
-    c_greeks_buffer = GreeksArrayType()
 
     # Pre-calculate log-forward step once for mapping SVI k tracking coordinates
     forward_price = spot * np.exp((rate - dividend) * expiry)
@@ -133,11 +135,11 @@ def run_svi_calibration(
     
     # Financial constraints to guarantee mathematically legal pricing layouts
     bounds = [
-        (1e-5, 2.0),     # 'a' must be positive (minimum variance floor)
-        (0.0, 3.0),      # 'b' slope metric must be non-negative
+        (1e-5,  2.0),     # 'a' must be positive (minimum variance floor)
+        (0.0,   3.0),      # 'b' slope metric must be non-negative
         (-0.95, 0.95),   # 'rho' skew bounds inside pure boundary targets
-        (-2.0, 2.0),     # 'm' center rotation displacement
-        (1e-4, 1.5)      # SVI vertex width parameter
+        (-2.0,  2.0),     # 'm' center rotation displacement
+        (1e-4,  1.5)      # SVI vertex width parameter
     ]
 
     print(f"⚡ Launching High-Frequency SVI Matrix Fit Across {num_options} Option Nodes...")
@@ -175,7 +177,7 @@ if __name__ == "__main__":
 
     # Run the calibration loop
     optimal_params = run_svi_calibration(
-        CalebrateRequest(
+        CalibrateRequest(
             spot=S0,
             rate=r,
             dividend=q,
