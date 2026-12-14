@@ -6,3 +6,4 @@ build/*
 *.dylib
 **/.env
 validation/*
+TODO.md
